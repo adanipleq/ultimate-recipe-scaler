@@ -104,8 +104,7 @@ ROUNDING_STEP = {
     "each": 1,
 }
 
-
-# PRICES (what you actually pay!)
+#PRICES
 #
 # Grocery stores sell by the package, so each price is:
 #   price         = what one package costs
