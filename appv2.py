@@ -15,7 +15,6 @@ from math import ceil
 MIN_GUESTS = 1
 MAX_GUESTS = 150
 
-# Replace the amounts with your own real recipes when needed.
 # Keep ingredient names lowercase and use only these units:
 # tsp, tbsp, cup, lb, oz, can, each
 
