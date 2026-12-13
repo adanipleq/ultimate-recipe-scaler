@@ -510,7 +510,7 @@ def answer_question(text):
     if text in ("help", "?"):
         return HELP_TEXT
 
-    return "Sorry, I didn't understand that. Type 'help' to see example questions."
+    return "I can help with recipes, servings, and costs.\n" + HELP_TEXT
 
 
 def ask_servings():
