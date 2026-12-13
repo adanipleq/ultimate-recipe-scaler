@@ -1,6 +1,6 @@
 # Red Brick Community Kitchen — Recipe Scaler test results
 
-**Milestone 3 · Branch `client-version` · Program `app.py`**
+**Milestone 3 · Branch `client-version` · Program `ultimate-recipe-scaler`**
 
 ## Test Results
 
