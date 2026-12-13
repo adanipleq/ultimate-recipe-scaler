@@ -3,7 +3,7 @@ Red Brick Community Kitchen - Recipe Scaler + Cost Calculator
 Milestones 1-3: store recipes, scale them, answer plain-language questions,
 and estimate what a recipe costs for any number of people.
 
-Run it:         python recipe_tool.py
+Run it:         app.py
 Run the tests:  python recipe_tool.py --test
 """
 import csv
