@@ -1,0 +1,44 @@
+recipe_name,base_servings,ingredient_name,amount,unit
+Cornbread,12,cornmeal,1.5,cup
+Cornbread,12,flour,1,cup
+Cornbread,12,sugar,0.25,cup
+Cornbread,12,baking powder,1,tbsp
+Cornbread,12,salt,0.5,tsp
+Cornbread,12,milk,1,cup
+Cornbread,12,egg,2,each
+Cornbread,12,vegetable oil,0.25,cup
+Chili,10,ground beef,2,lb
+Chili,10,onion,2,each
+Chili,10,kidney beans,2,can
+Chili,10,diced tomatoes,2,can
+Chili,10,tomato sauce,1,can
+Chili,10,chili powder,3,tbsp
+Chili,10,cumin,1,tbsp
+Chili,10,garlic powder,2,tsp
+Chili,10,salt,2,tsp
+Chili,10,water,2,cup
+Vegetable Soup,8,carrots,1,lb
+Vegetable Soup,8,potatoes,1.5,lb
+Vegetable Soup,8,onion,1,each
+Vegetable Soup,8,diced tomatoes,1,can
+Vegetable Soup,8,green beans,2,cup
+Vegetable Soup,8,vegetable broth,8,cup
+Vegetable Soup,8,thyme,1,tsp
+Vegetable Soup,8,salt,1.5,tsp
+Vegetable Soup,8,black pepper,0.5,tsp
+Mac and Cheese,12,elbow macaroni,1,lb
+Mac and Cheese,12,cheddar cheese,1,lb
+Mac and Cheese,12,milk,3,cup
+Mac and Cheese,12,butter,4,tbsp
+Mac and Cheese,12,flour,4,tbsp
+Mac and Cheese,12,breadcrumbs,1,cup
+Mac and Cheese,12,salt,1,tsp
+Mac and Cheese,12,black pepper,0.5,tsp
+Rice and Beans,10,rice,2,cup
+Rice and Beans,10,black beans,2,can
+Rice and Beans,10,onion,1,each
+Rice and Beans,10,vegetable oil,2,tbsp
+Rice and Beans,10,cumin,2,tsp
+Rice and Beans,10,garlic powder,1,tsp
+Rice and Beans,10,salt,1,tsp
+Rice and Beans,10,water,4,cup

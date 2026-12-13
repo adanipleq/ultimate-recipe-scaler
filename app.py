@@ -6,7 +6,9 @@ and estimate what a recipe costs for any number of people.
 Run it:         python recipe_tool.py
 Run the tests:  python recipe_tool.py --test
 """
-
+import csv
+from math import isfinite
+from pathlib import Path
 import re
 import sys
 from fractions import Fraction
@@ -17,82 +19,59 @@ MAX_GUESTS = 150
 
 # Keep ingredient names lowercase and use only these units:
 # tsp, tbsp, cup, lb, oz, can, each
+def load_data(filename):
+    recipes_by_name = {}
+    columns = ["recipe_name", "base_servings", "ingredient_name", "amount", "unit"]
 
-recipes = [
-    {
-        "name": "Cornbread",
-        "base_servings": 12,
-        "ingredients": [
-            {"name": "cornmeal", "amount": 1.5, "unit": "cup"},
-            {"name": "flour", "amount": 1.0, "unit": "cup"},
-            {"name": "sugar", "amount": 0.25, "unit": "cup"},
-            {"name": "baking powder", "amount": 1.0, "unit": "tbsp"},
-            {"name": "salt", "amount": 0.5, "unit": "tsp"},
-            {"name": "milk", "amount": 1.0, "unit": "cup"},
-            {"name": "egg", "amount": 2, "unit": "each"},
-            {"name": "vegetable oil", "amount": 0.25, "unit": "cup"},
-        ],
-    },
-    {
-        "name": "Chili",
-        "base_servings": 10,
-        "ingredients": [
-            {"name": "ground beef", "amount": 2.0, "unit": "lb"},
-            {"name": "onion", "amount": 2, "unit": "each"},
-            {"name": "kidney beans", "amount": 2, "unit": "can"},
-            {"name": "diced tomatoes", "amount": 2, "unit": "can"},
-            {"name": "tomato sauce", "amount": 1, "unit": "can"},
-            {"name": "chili powder", "amount": 3.0, "unit": "tbsp"},
-            {"name": "cumin", "amount": 1.0, "unit": "tbsp"},
-            {"name": "garlic powder", "amount": 2.0, "unit": "tsp"},
-            {"name": "salt", "amount": 2.0, "unit": "tsp"},
-            {"name": "water", "amount": 2.0, "unit": "cup"},
-        ],
-    },
-    {
-        "name": "Vegetable Soup",
-        "base_servings": 8,
-        "ingredients": [
-            {"name": "carrots", "amount": 1.0, "unit": "lb"},
-            {"name": "potatoes", "amount": 1.5, "unit": "lb"},
-            {"name": "onion", "amount": 1, "unit": "each"},
-            {"name": "diced tomatoes", "amount": 1, "unit": "can"},
-            {"name": "green beans", "amount": 2.0, "unit": "cup"},
-            {"name": "vegetable broth", "amount": 8.0, "unit": "cup"},
-            {"name": "thyme", "amount": 1.0, "unit": "tsp"},
-            {"name": "salt", "amount": 1.5, "unit": "tsp"},
-            {"name": "black pepper", "amount": 0.5, "unit": "tsp"},
-        ],
-    },
-    {
-        "name": "Mac and Cheese",
-        "base_servings": 12,
-        "ingredients": [
-            {"name": "elbow macaroni", "amount": 1.0, "unit": "lb"},
-            {"name": "cheddar cheese", "amount": 1.0, "unit": "lb"},
-            {"name": "milk", "amount": 3.0, "unit": "cup"},
-            {"name": "butter", "amount": 4.0, "unit": "tbsp"},
-            {"name": "flour", "amount": 4.0, "unit": "tbsp"},
-            {"name": "breadcrumbs", "amount": 1.0, "unit": "cup"},
-            {"name": "salt", "amount": 1.0, "unit": "tsp"},
-            {"name": "black pepper", "amount": 0.5, "unit": "tsp"},
-        ],
-    },
-    {
-        "name": "Rice and Beans",
-        "base_servings": 10,
-        "ingredients": [
-            {"name": "rice", "amount": 2.0, "unit": "cup"},
-            {"name": "black beans", "amount": 2, "unit": "can"},
-            {"name": "onion", "amount": 1, "unit": "each"},
-            {"name": "vegetable oil", "amount": 2.0, "unit": "tbsp"},
-            {"name": "cumin", "amount": 2.0, "unit": "tsp"},
-            {"name": "garlic powder", "amount": 1.0, "unit": "tsp"},
-            {"name": "salt", "amount": 1.0, "unit": "tsp"},
-            {"name": "water", "amount": 4.0, "unit": "cup"},
-        ],
-    },
-]
+    try:
+        with open(filename, newline="", encoding="utf-8-sig") as file:
+            reader = csv.DictReader(file, strict=True)
+
+            if reader.fieldnames != columns:
+                raise ValueError("Expected this header: " + ",".join(columns))
+
+            for row in reader:
+                line = reader.line_num
+                if None in row or any(not (row[key] or "").strip() for key in columns):
+                    raise ValueError(f"Line {line} has a missing or extra value.")
+
+                name = row["recipe_name"].strip()
+                try:
+                    servings = int(row["base_servings"])
+                    amount = float(row["amount"])
+                except ValueError:
+                    raise ValueError(f"Check the servings and amount on line {line}.")
+
+                if servings < 1 or not isfinite(amount) or amount <= 0:
+                    raise ValueError(f"Servings and amount must be positive on line {line}.")
+
+                if name not in recipes_by_name:
+                    recipes_by_name[name] = {
+                        "name": name,
+                        "base_servings": servings,
+                        "ingredients": [],
+                    }
+
+                recipe = recipes_by_name[name]
+                if recipe["base_servings"] != servings:
+                    raise ValueError(f"Base servings for {name} do not match on line {line}.")
+
+                recipe["ingredients"].append({
+                    "name": row["ingredient_name"].strip(),
+                    "amount": amount,
+                    "unit": row["unit"].strip(),
+                })
+
+            if not recipes_by_name:
+                raise ValueError("The CSV contains no ingredients.")
+
+    except (OSError, ValueError, csv.Error) as error:
+        print(f"Could not load {filename}: {error}")
+        return []
+
+    return list(recipes_by_name.values())
+
+recipes = load_data(Path(__file__).with_name("recipes.csv"))
 
 ROUNDING_STEP = {
     "tsp": 0.25,
@@ -110,38 +89,48 @@ ROUNDING_STEP = {
 #   price         = what one package costs
 #   package_amount = how much is in one package
 #   package_unit  = tsp, tbsp, cup, qt, gal, oz, lb, can, or each
+# Made a dictionary of prices for each ingredient, keyed by the ingredient name. Each value is a dictionary with the price, package amount, and package unit.
 
-PRICES = {
-    "cornmeal":         {"price": 3.50, "package_amount": 24,   "package_unit": "oz"},
-    "flour":            {"price": 4.50, "package_amount": 5,    "package_unit": "lb"},
-    "sugar":            {"price": 4.00, "package_amount": 4,    "package_unit": "lb"},
-    "baking powder":    {"price": 3.50, "package_amount": 8,    "package_unit": "oz"},
-    "salt":             {"price": 1.50, "package_amount": 26,   "package_unit": "oz"},
-    "milk":             {"price": 3.50, "package_amount": 1,    "package_unit": "gal"},
-    "egg":              {"price": 4.00, "package_amount": 12,   "package_unit": "each"},
-    "vegetable oil":    {"price": 3.00, "package_amount": 1,    "package_unit": "qt"},
-    "ground beef":      {"price": 5.50, "package_amount": 1,    "package_unit": "lb"},
-    "onion":            {"price": 0.90, "package_amount": 1,    "package_unit": "each"},
-    "kidney beans":     {"price": 1.10, "package_amount": 1,    "package_unit": "can"},
-    "diced tomatoes":   {"price": 1.20, "package_amount": 1,    "package_unit": "can"},
-    "tomato sauce":     {"price": 0.90, "package_amount": 1,    "package_unit": "can"},
-    "chili powder":     {"price": 3.00, "package_amount": 2.5,  "package_unit": "oz"},
-    "cumin":            {"price": 3.00, "package_amount": 2,    "package_unit": "oz"},
-    "garlic powder":    {"price": 3.00, "package_amount": 3,    "package_unit": "oz"},
-    "water":            {"price": 0.00, "package_amount": 1,    "package_unit": "gal"},
-    "carrots":          {"price": 1.50, "package_amount": 1,    "package_unit": "lb"},
-    "potatoes":         {"price": 0.90, "package_amount": 1,    "package_unit": "lb"},
-    "green beans":      {"price": 2.00, "package_amount": 1,    "package_unit": "lb"},
-    "vegetable broth":  {"price": 3.00, "package_amount": 1,    "package_unit": "qt"},
-    "thyme":            {"price": 3.00, "package_amount": 0.75, "package_unit": "oz"},
-    "black pepper":     {"price": 4.00, "package_amount": 3,    "package_unit": "oz"},
-    "elbow macaroni":   {"price": 1.50, "package_amount": 1,    "package_unit": "lb"},
-    "cheddar cheese":   {"price": 5.00, "package_amount": 1,    "package_unit": "lb"},
-    "butter":           {"price": 4.50, "package_amount": 1,    "package_unit": "lb"},
-    "breadcrumbs":      {"price": 2.50, "package_amount": 15,   "package_unit": "oz"},
-    "rice":             {"price": 2.50, "package_amount": 2,    "package_unit": "lb"},
-    "black beans":      {"price": 1.00, "package_amount": 1,    "package_unit": "can"},
-}
+def load_prices(filename):
+    prices = {}
+    columns = ["ingredient_name", "price", "package_amount", "package_unit"]
+
+    try:
+        with open(filename, newline="", encoding="utf-8-sig") as file:
+            reader = csv.DictReader(file, strict=True)
+            if reader.fieldnames != columns:
+                raise ValueError("Check the price file's header row.")
+
+            for row in reader:
+                if None in row or any(not (row[key] or "").strip() for key in columns):
+                    raise ValueError(f"Missing or extra value on line {reader.line_num}.")
+
+                name = row["ingredient_name"].strip().lower()
+                price = float(row["price"])
+                amount = float(row["package_amount"])
+
+                if not isfinite(price) or price < 0 or not isfinite(amount) or amount <= 0:
+                    raise ValueError(f"Invalid price or package size for {name}.")
+                if name in prices:
+                    raise ValueError(f"Duplicate ingredient: {name}.")
+
+                prices[name] = {
+                    "price": price,
+                    "package_amount": amount,
+                    "package_unit": row["package_unit"].strip().lower(),
+                }
+
+            if not prices:
+                raise ValueError("The price file is empty.")
+
+    except (OSError, ValueError, csv.Error) as error:
+        print(f"Could not load {filename}: {error}")
+        return {}
+
+    return prices
+
+
+PRICES = load_prices(Path(__file__).with_name("prices.csv"))
 
 # Only needed when a recipe measures by volume (cups) but the store sells by
 # weight (lb/oz), or the other way around. Ounces of weight in ONE cup.
@@ -178,12 +167,28 @@ def find_recipe(name):
 
 
 def find_ingredients(recipe, term):
-    """Return the ingredients in `recipe` that match `term` ('beef' -> ground beef)."""
-    term = term.strip().lower()
-    exact = [i for i in recipe["ingredients"] if i["name"] == term]
-    if exact:
-        return exact
-    return [i for i in recipe["ingredients"] if term in i["name"]]
+    plurals = {
+        "eggs": "egg", "onions": "onion", "beans": "bean",
+        "carrots": "carrot", "potatoes": "potato",
+        "tomatoes": "tomato", "powders": "powder",
+    }
+
+    def normalize(text):
+        return " ".join(plurals.get(word, word) for word in text.lower().split())
+
+    term = normalize(term)
+    if not term:
+        return []
+
+    exact = []
+    partial = []
+    for ingredient in recipe["ingredients"]:
+        name = normalize(ingredient["name"])
+        if term == name:
+            exact.append(ingredient)
+        elif term in name:
+            partial.append(ingredient)
+    return exact or partial
 
 
 def scale_recipe(recipe, servings):
@@ -398,7 +403,7 @@ def answer_cost(recipe_name, servings):
         lines.append("Not included (no price on file or can't convert units): "
                      + ", ".join(unpriced) + ".")
     lines.append("")
-    lines.append("(Prices are estimates from the PRICES table.)")
+    lines.append("(Prices are estimates, not actual store prices.)")
     return "\n".join(lines) + servings_warning(servings)
 
 
@@ -425,7 +430,7 @@ COST_OF = re.compile(
     r"^(?:what(?:'s|s| is) the )?cost (?:of|to make|for) (?:the )?(.+?)(?: recipe)? "
     r"(?:for|to feed|to serve) (\d+)(?: servings?| guests?| people| persons?)?$")
 HOW_MUCH = re.compile(
-    r"^how much (.+?) (?:do i need |do we need )?for (\d+)"
+    r"^how (?:much|many) (.+?) (?:do i need |do we need )?for (\d+)"
     r"(?: servings?| guests?| people)?(?: of)? (.+)$")
 WHAT_IS_IN = re.compile(
     r"^(?:what(?:'s|s| is| are) in|ingredients (?:in|for)|show me|show) "
@@ -435,47 +440,145 @@ SCALE = re.compile(
     r"(?: servings?| guests?| people)?$")
 
 
-def handle_question(text):
-    """Turn a typed question into an answer string."""
-    text = text.lower().strip().rstrip("?.! ")
+def answer_question(text):
+    """Parse a typed question and return a useful recipe-scaling answer."""
+    if not isinstance(text, str):
+        return "Sorry, I didn't understand that. Type 'help' to see example questions."
 
+    # Normalize punctuation and repeated whitespace so the question patterns
+    # behave consistently for pasted or hand-entered questions.
+    text = text.lower().strip()
+    text = re.sub(r"[\s]+", " ", text)
+    text = text.rstrip("?.! ")
+    budget_question = re.fullmatch(
+        r"can i make (\d+) servings? of (.+?) with a budget of "
+        r"\$?(\d+(?:\.\d{1,2})?)",
+        text,
+    )
+    if budget_question:
+        servings = int(budget_question.group(1))
+        recipe_name = budget_question.group(2)
+        dollars, _, cents = budget_question.group(3).partition(".")
+        budget_cents = int(dollars) * 100 + int(cents.ljust(2, "0"))
+
+        if servings < 1 or budget_cents < 1:
+            return "Enter servings and a budget greater than zero."
+
+        recipe = find_recipe(recipe_name)
+        if recipe is None:
+            return unknown_recipe_message(recipe_name)
+
+        _, _, shopping_total, unpriced = recipe_cost(recipe, servings)
+        if unpriced:
+            return "Cannot check the budget. Missing costs for " + ", ".join(unpriced)
+
+        remaining = budget_cents - round(shopping_total * 100)
+        summary = f"{recipe['name']} for {servings} servings costs {money(shopping_total)} to buy."
+        if remaining >= 0:
+            return f"{summary} Within budget, with {money(remaining / 100)} left."
+        return f"{summary} Over budget by {money(-remaining / 100)}."
+
+    if not text:
+        return "Sorry, I didn't understand that. Type 'help' to see example questions."
+
+    # Cost patterns are intentionally checked first: a question such as
+    # "how much does chili cost for 40 people" must not become an ingredient query.
     for pattern in (COST, COST_OF):
-        m = pattern.match(text)
-        if m:
-            return answer_cost(m.group(1), int(m.group(2)))
+        match = pattern.match(text)
+        if match:
+            return answer_cost(match.group(1).strip(), int(match.group(2)))
 
-    m = HOW_MUCH.match(text)
-    if m:
-        return answer_how_much(m.group(1), m.group(3), int(m.group(2)))
+    match = HOW_MUCH.match(text)
+    if match:
+        return answer_how_much(
+            match.group(1).strip(),
+            match.group(3).strip(),
+            int(match.group(2)),
+        )
 
-    m = SCALE.match(text)
-    if m:
-        return answer_scale(m.group(1), int(m.group(2)))
+    match = SCALE.match(text)
+    if match:
+        return answer_scale(match.group(1).strip(), int(match.group(2)))
 
-    if text in ("list", "recipes", "list recipes", "show recipes"):
+    if text in ("list", "recipes", "list recipes", "show recipes", "show all recipes"):
         return answer_list()
 
-    m = WHAT_IS_IN.match(text)
-    if m:
-        return answer_what_is_in(m.group(1))
+    match = WHAT_IS_IN.match(text)
+    if match:
+        return answer_what_is_in(match.group(1).strip())
 
     if text in ("help", "?"):
         return HELP_TEXT
-    return "Sorry, I didn't understand that. Type 'help' to see example questions."
+
+    return "I can help with recipes, servings, and costs.\n" + HELP_TEXT
+
+
+def ask_servings():
+    while True:
+        try:
+            servings = int(input("How many servings? "))
+            if servings > 0:
+                return servings
+        except ValueError:
+            pass
+        print("Enter a whole number greater than 0, such as 40.")
+
+def ask_budget():
+    while True:
+        amount = input("Shopping budget in dollars (example: 60.00): ").strip()
+        amount = amount.removeprefix("$")
+        if re.fullmatch(r"[0-9]+(?:\.[0-9]{1,2})?", amount):
+            if any(digit in "123456789" for digit in amount):
+                return amount
+        print("Enter an amount greater than zero, such as 60.00.")
 
 
 def main():
-    print("Red Brick Community Kitchen - Recipe Scaler")
-    print(HELP_TEXT)
-    while True:
-        try:
-            text = input("\nAsk a question> ")
-        except (EOFError, KeyboardInterrupt):
-            break
-        if text.strip().lower() in ("quit", "exit", "q"):
-            break
-        if text.strip():
-            print(handle_question(text))
+    if not recipes:
+        print("Check recipes.csv and restart the program.")
+        return
+
+    try:
+        while True:
+            print("\nRed Brick Community Kitchen - Recipe Scaler")
+            print("1. Scale a recipe")
+            print("2. Ask a question")
+            print("3. Estimate cost and check a budget")
+            print("4. Quit")
+            choice = input("Choose 1–4: ").strip()
+
+            if choice == "4":
+                break
+
+            if choice == "2":
+                print(answer_question(input("Ask a question: ")))
+                continue
+
+            if choice not in ("1", "3"):
+                print("Please choose 1, 2, 3, or 4.")
+                continue
+
+            print(answer_list())
+            name = input("Which recipe? ").strip()
+            recipe = find_recipe(name)
+            if recipe is None:
+                print(unknown_recipe_message(name))
+                continue
+
+            name = recipe["name"]
+            servings = ask_servings()
+            if choice == "1":
+                print(answer_scale(name, servings))
+            else:
+                budget = ask_budget()
+                print(answer_cost(name, servings))
+                print(answer_question(
+                    f"Can I make {servings} servings of {name} "
+                    f"with a budget of ${budget}?"
+                ))
+
+    except (EOFError, KeyboardInterrupt):
+        print()
     print("Goodbye!")
 
 
@@ -486,6 +589,9 @@ def close(a, b, tol=0.005):
 
 
 def run_tests():
+    assert len(recipes) == 5, "Expected 5 recipes from recipes.csv."
+    assert sum(len(recipe["ingredients"]) for recipe in recipes) == 43, "Expected 43 ingredient rows."
+
     # formatting
     assert format_number(3.5) == "3 1/2"
     assert format_number(0.25) == "1/4"
@@ -505,16 +611,16 @@ def run_tests():
     assert find_ingredients(cornbread, "flour")[0]["amount"] == 1.0   # original untouched
 
     # plain-language questions
-    answer = handle_question("How much flour for 40 servings of cornbread?")
+    answer = answer_question("How much flour for 40 servings of cornbread?")
     assert "3 1/2 cups flour" in answer and "3.33" in answer
-    assert "7 eggs" in handle_question("how much egg for 40 servings of cornbread")
-    assert "ground beef" in handle_question("What is in the chili recipe?")
-    assert "20 lb ground beef" in handle_question("scale chili to 100")
-    assert "Cornbread" in handle_question("list recipes")
-    assert "don't have" in handle_question("what is in the pizza recipe")
-    assert "doesn't use" in handle_question("how much sugar for 40 servings of chili")
-    assert "at least 1" in handle_question("scale chili to 0")
-    assert "Heads up" in handle_question("scale chili to 500")
+    assert "7 eggs" in answer_question("how much egg for 40 servings of cornbread")
+    assert "ground beef" in answer_question("What is in the chili recipe?")
+    assert "20 lb ground beef" in answer_question("scale chili to 100")
+    assert "Cornbread" in answer_question("list recipes")
+    assert "don't have" in answer_question("what is in the pizza recipe")
+    assert "doesn't use" in answer_question("how much sugar for 40 servings of chili")
+    assert "at least 1" in answer_question("scale chili to 0")
+    assert "Heads up" in answer_question("scale chili to 500")
 
     # unit conversion
     assert close(convert_amount("flour", 1, "cup", "lb"), 4.25 / 16, 1e-9)   # cup -> lb
@@ -548,14 +654,14 @@ def run_tests():
               "what does cornbread cost for 40 servings",
               "how much does cornbread cost to feed 40 people",
               "cost of cornbread for 40 people"):
-        out = handle_question(q)
+        out = answer_question(q)
         assert "Cornbread for 40 servings" in out, q
         assert "per serving" in out and "Shopping trip" in out, q
-    assert "don't have" in handle_question("how much does pizza cost for 20 people")
-    assert "at least 1" in handle_question("how much does chili cost for 0 people")
-    assert "Heads up" in handle_question("how much does chili cost for 500 people")
+    assert "don't have" in answer_question("how much does pizza cost for 20 people")
+    assert "at least 1" in answer_question("how much does chili cost for 0 people")
+    assert "Heads up" in answer_question("how much does chili cost for 500 people")
     # a cost question must not be mistaken for an ingredient question
-    assert "you need" not in handle_question("how much does chili cost for 40 people")
+    assert "you need" not in answer_question("how much does chili cost for 40 people")
 
     # every recipe in the book can be fully priced
     for r in recipes:
@@ -570,3 +676,4 @@ if __name__ == "__main__":
         run_tests()
     else:
         main()
+
