@@ -79,6 +79,11 @@ My sister-in-law served as my tester. She first practiced by selecting option 1 
 
 After the practice run, she successfully completed all three assigned tasks. She was able to scale Cornbread to 24 servings, find the eggs needed for 43 servings of Cornbread, and check whether $100 covers the shopping trip for 40 servings of Cornbread. She reported no errors or confusing steps, so I made no changes based on her feedback.
 
+## Service Learning Reflection
+I built the recipe scaler to help volunteers at Red Brick Community Kitchen figure out how much food to make for a group. One thing that surprised me was how much one letter mattered. When I asked how many eggs I needed for 43 servings of cornbread, the program couldn’t find “eggs” because the recipe listed “egg.” I fixed the search and tried both words again. This time, both gave me the same answer: 8 eggs. I learned that I need to test my code using the words someone would actually type.
+
+This project connects to IT work because I had to build something that fit a customer’s needs. Doing the same math for every ingredient takes time, especially when volunteers are busy getting a meal ready. I made a menu where they can pick a recipe, enter the number of guests, and check the cost before they shop. I also learned that the cost of a meal and the cost of a grocery trip can be different. A recipe might use seven eggs, but the kitchen may have to buy a dozen. That detail matters to someone trying to stay on budget.
+
 ## AI Use Clarification
 
 I used ChatGPT Edu to troubleshoot errors, and to help revise code, organize the recipe and price CSV files, and format my README and test results. 
